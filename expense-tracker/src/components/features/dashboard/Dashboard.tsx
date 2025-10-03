@@ -1,6 +1,6 @@
 import { DashboardData } from '@/lib/types';
-import { MonthSummary } from './MonthSummary';
-import { CategoryBreakdown } from './CategoryBreakdown';
+import { BalanceDisplay } from './balance-display';
+import { ExpenseChart } from './expense-chart';
 import { ExpenseList } from '../expense-list/ExpenseList';
 import { Button } from '@/components/ui';
 import Link from 'next/link';
@@ -38,8 +38,8 @@ export function Dashboard({ data, onRefresh }: DashboardProps) {
         </div>
       </div>
 
-      {/* Month Summary */}
-      <MonthSummary summary={monthSummary} />
+      {/* Balance Display */}
+      <BalanceDisplay summary={monthSummary} />
 
       {/* Two Column Layout */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -62,7 +62,7 @@ export function Dashboard({ data, onRefresh }: DashboardProps) {
 
         {/* Category Breakdown - Takes 1 column on large screens */}
         <div className="lg:col-span-1">
-          <CategoryBreakdown breakdown={monthSummary.categoryBreakdown} />
+          <ExpenseChart breakdown={monthSummary.categoryBreakdown} />
         </div>
       </div>
     </div>
