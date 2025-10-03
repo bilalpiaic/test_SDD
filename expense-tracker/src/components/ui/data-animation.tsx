@@ -1,1 +1,401 @@
-'use client';\n\nimport React, { useEffect, useState, useRef, useCallback } from 'react';\nimport { useTheme } from './theme-provider';\nimport { DataAnimationProps, CounterData, ChartData } from '@/lib/types/animations';\nimport {\n  createCounterConfig,\n  createChartConfig,\n  getOptimizedConfig,\n  getBatteryOptimizedConfig\n} from '@/lib/animations/anime-configs';\n\n// We'll use a mock anime.js implementation for now since the package isn't installed\n// This will be replaced with actual anime.js when the package is available\nconst mockAnime = {\n  default: (config: any) => ({\n    play: () => {},\n    pause: () => {},\n    restart: () => {},\n    seek: (progress: number) => {},\n    finished: Promise.resolve(),\n    ...config\n  })\n};\n\n// Counter component\nconst CounterAnimation: React.FC<{\n  data: CounterData;\n  duration: number;\n  delay: number;\n  easing: string;\n  reducedMotion: boolean;\n  onComplete?: () => void;\n  testId?: string;\n}> = ({ data, duration, delay, easing, reducedMotion, onComplete, testId }) => {\n  const [currentValue, setCurrentValue] = useState(data.from);\n  const [isAnimating, setIsAnimating] = useState(false);\n  const animationRef = useRef<any>(null);\n\n  useEffect(() => {\n    if (reducedMotion) {\n      setCurrentValue(data.to);\n      onComplete?.();\n      return;\n    }\n\n    setIsAnimating(true);\n    \n    const config = createCounterConfig({\n      duration,\n      easing,\n      reducedMotion,\n      onComplete: () => {\n        setIsAnimating(false);\n        onComplete?.();\n      }\n    });\n\n    // Simulate counter animation\n    const startTime = Date.now() + delay;\n    const animate = () => {\n      const elapsed = Date.now() - startTime;\n      if (elapsed < 0) {\n        requestAnimationFrame(animate);\n        return;\n      }\n\n      const progress = Math.min(elapsed / duration, 1);\n      const easedProgress = easeOutExpo(progress);\n      const value = data.from + (data.to - data.from) * easedProgress;\n      \n      setCurrentValue(value);\n\n      if (progress < 1) {\n        requestAnimationFrame(animate);\n      } else {\n        setIsAnimating(false);\n        onComplete?.();\n      }\n    };\n\n    const timeoutId = setTimeout(() => {\n      requestAnimationFrame(animate);\n    }, delay);\n\n    return () => {\n      clearTimeout(timeoutId);\n      setIsAnimating(false);\n    };\n  }, [data.from, data.to, duration, delay, easing, reducedMotion, onComplete]);\n\n  const formatValue = (value: number): string => {\n    if (data.format) {\n      return data.format(value);\n    }\n    return Math.round(value).toString();\n  };\n\n  return (\n    <span\n      data-testid={testId}\n      data-current-value={currentValue}\n      data-target-value={data.to}\n      data-is-animating={isAnimating}\n      data-reduced-motion={reducedMotion}\n    >\n      {formatValue(currentValue)}\n    </span>\n  );\n};\n\n// Chart component\nconst ChartAnimation: React.FC<{\n  data: ChartData;\n  duration: number;\n  delay: number;\n  easing: string;\n  reducedMotion: boolean;\n  onComplete?: () => void;\n  testId?: string;\n}> = ({ data, duration, delay, easing, reducedMotion, onComplete, testId }) => {\n  const [progress, setProgress] = useState(0);\n  const [isAnimating, setIsAnimating] = useState(false);\n\n  useEffect(() => {\n    if (reducedMotion) {\n      setProgress(1);\n      onComplete?.();\n      return;\n    }\n\n    setIsAnimating(true);\n    \n    const startTime = Date.now() + delay;\n    const animate = () => {\n      const elapsed = Date.now() - startTime;\n      if (elapsed < 0) {\n        requestAnimationFrame(animate);\n        return;\n      }\n\n      const animationProgress = Math.min(elapsed / duration, 1);\n      const easedProgress = easeInOutCubic(animationProgress);\n      \n      setProgress(easedProgress);\n\n      if (animationProgress < 1) {\n        requestAnimationFrame(animate);\n      } else {\n        setIsAnimating(false);\n        onComplete?.();\n      }\n    };\n\n    const timeoutId = setTimeout(() => {\n      requestAnimationFrame(animate);\n    }, delay);\n\n    return () => {\n      clearTimeout(timeoutId);\n      setIsAnimating(false);\n    };\n  }, [duration, delay, easing, reducedMotion, onComplete]);\n\n  const renderChart = () => {\n    const { points, type, colors } = data;\n    const primaryColor = colors[0] || '#00ffff';\n    \n    switch (type) {\n      case 'line':\n        return (\n          <svg width=\"100%\" height=\"100%\" viewBox=\"0 0 400 200\">\n            <defs>\n              <linearGradient id=\"lineGradient\" x1=\"0%\" y1=\"0%\" x2=\"100%\" y2=\"0%\">\n                <stop offset=\"0%\" stopColor={primaryColor} stopOpacity={0.8} />\n                <stop offset=\"100%\" stopColor={primaryColor} stopOpacity={0.4} />\n              </linearGradient>\n            </defs>\n            <path\n              d={generateLinePath(points, progress)}\n              stroke={primaryColor}\n              strokeWidth=\"3\"\n              fill=\"none\"\n              strokeLinecap=\"round\"\n              strokeDasharray={reducedMotion ? \"none\" : \"1000\"}\n              strokeDashoffset={reducedMotion ? \"0\" : `${1000 * (1 - progress)}`}\n            />\n            {points.map((point, index) => {\n              const x = (point.x / Math.max(...points.map(p => p.x))) * 380 + 10;\n              const y = 190 - (point.y / Math.max(...points.map(p => p.y))) * 180;\n              const shouldShow = index / points.length <= progress;\n              \n              return shouldShow ? (\n                <circle\n                  key={index}\n                  cx={x}\n                  cy={y}\n                  r=\"4\"\n                  fill={primaryColor}\n                  opacity={0.8}\n                />\n              ) : null;\n            })}\n          </svg>\n        );\n\n      case 'bar':\n        return (\n          <svg width=\"100%\" height=\"100%\" viewBox=\"0 0 400 200\">\n            {points.map((point, index) => {\n              const barWidth = 360 / points.length - 10;\n              const x = (index * (360 / points.length)) + 20;\n              const maxHeight = 180;\n              const height = (point.y / Math.max(...points.map(p => p.y))) * maxHeight * progress;\n              const y = 190 - height;\n              \n              return (\n                <rect\n                  key={index}\n                  x={x}\n                  y={y}\n                  width={barWidth}\n                  height={height}\n                  fill={primaryColor}\n                  opacity={0.8}\n                  rx=\"2\"\n                />\n              );\n            })}\n          </svg>\n        );\n\n      case 'pie':\n        return (\n          <svg width=\"100%\" height=\"100%\" viewBox=\"0 0 200 200\">\n            <circle\n              cx=\"100\"\n              cy=\"100\"\n              r=\"80\"\n              fill=\"none\"\n              stroke={primaryColor}\n              strokeWidth=\"20\"\n              strokeDasharray={`${502 * progress} 502`}\n              transform=\"rotate(-90 100 100)\"\n              opacity={0.8}\n            />\n          </svg>\n        );\n\n      default:\n        return <div>Unsupported chart type</div>;\n    }\n  };\n\n  return (\n    <div\n      data-testid={testId}\n      data-chart-type={data.type}\n      data-progress={progress}\n      data-is-animating={isAnimating}\n      data-reduced-motion={reducedMotion}\n      className=\"w-full h-full\"\n    >\n      {renderChart()}\n    </div>\n  );\n};\n\n// Utility functions\nconst easeOutExpo = (t: number): number => {\n  return t === 1 ? 1 : 1 - Math.pow(2, -10 * t);\n};\n\nconst easeInOutCubic = (t: number): number => {\n  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;\n};\n\nconst generateLinePath = (points: Array<{ x: number; y: number }>, progress: number): string => {\n  if (points.length === 0) return '';\n  \n  const visiblePoints = points.slice(0, Math.ceil(points.length * progress));\n  if (visiblePoints.length === 0) return '';\n  \n  const maxX = Math.max(...points.map(p => p.x));\n  const maxY = Math.max(...points.map(p => p.y));\n  \n  const scaledPoints = visiblePoints.map(point => ({\n    x: (point.x / maxX) * 380 + 10,\n    y: 190 - (point.y / maxY) * 180\n  }));\n  \n  let path = `M ${scaledPoints[0].x} ${scaledPoints[0].y}`;\n  \n  for (let i = 1; i < scaledPoints.length; i++) {\n    path += ` L ${scaledPoints[i].x} ${scaledPoints[i].y}`;\n  }\n  \n  return path;\n};\n\nexport const DataAnimation: React.FC<DataAnimationProps> = ({\n  type,\n  data,\n  duration = 2000,\n  delay = 0,\n  easing = 'easeOutExpo',\n  progressiveLoading = false,\n  onComplete,\n  'data-testid': testId\n}) => {\n  const { accessibility } = useTheme();\n  const [optimizedDuration, setOptimizedDuration] = useState(duration);\n  const [performanceLevel, setPerformanceLevel] = useState<'low' | 'medium' | 'high'>('medium');\n  const [batteryLevel, setBatteryLevel] = useState<'critical' | 'low' | 'normal'>('normal');\n\n  // Performance optimization\n  useEffect(() => {\n    // Detect device performance level\n    const cores = navigator.hardwareConcurrency || 4;\n    const memory = (performance as any).memory?.jsHeapSizeLimit || 0;\n    \n    if (cores <= 2 || memory < 1024 * 1024 * 1024) {\n      setPerformanceLevel('low');\n    } else if (cores >= 8 && memory >= 4 * 1024 * 1024 * 1024) {\n      setPerformanceLevel('high');\n    } else {\n      setPerformanceLevel('medium');\n    }\n  }, []);\n\n  // Battery optimization\n  useEffect(() => {\n    const detectBatteryLevel = async () => {\n      try {\n        if ('getBattery' in navigator) {\n          const battery = await (navigator as any).getBattery();\n          \n          if (!battery.charging && battery.level < 0.2) {\n            setBatteryLevel('critical');\n          } else if (!battery.charging && battery.level < 0.5) {\n            setBatteryLevel('low');\n          } else {\n            setBatteryLevel('normal');\n          }\n        }\n      } catch (error) {\n        // Battery API not supported\n      }\n    };\n\n    detectBatteryLevel();\n  }, []);\n\n  // Optimize duration based on performance and battery\n  useEffect(() => {\n    let optimized = duration;\n    \n    // Performance optimization\n    const performanceConfig = getOptimizedConfig({ duration }, performanceLevel);\n    optimized = performanceConfig.duration;\n    \n    // Battery optimization\n    const batteryConfig = getBatteryOptimizedConfig({ duration: optimized }, batteryLevel);\n    optimized = batteryConfig.duration;\n    \n    setOptimizedDuration(optimized);\n  }, [duration, performanceLevel, batteryLevel]);\n\n  // Progressive loading for large datasets\n  const getOptimizedData = (): CounterData | ChartData => {\n    if (!progressiveLoading) return data;\n    \n    if (type === 'chart' && 'points' in data) {\n      const chartData = data as ChartData;\n      if (chartData.points.length > 100) {\n        // Sample points for better performance\n        const step = Math.ceil(chartData.points.length / 50);\n        return {\n          ...chartData,\n          points: chartData.points.filter((_, index) => index % step === 0)\n        };\n      }\n    }\n    \n    return data;\n  };\n\n  const optimizedData = getOptimizedData();\n\n  return (\n    <div\n      data-testid={testId}\n      data-animation-type={type}\n      data-performance-level={performanceLevel}\n      data-battery-level={batteryLevel}\n      data-optimized-duration={optimizedDuration}\n      data-progressive-loading={progressiveLoading}\n      data-reduced-motion={accessibility.reducedMotion}\n      className=\"data-animation\"\n    >\n      {type === 'counter' ? (\n        <CounterAnimation\n          data={optimizedData as CounterData}\n          duration={optimizedDuration}\n          delay={delay}\n          easing={easing}\n          reducedMotion={accessibility.reducedMotion}\n          onComplete={onComplete}\n          testId={testId}\n        />\n      ) : (\n        <ChartAnimation\n          data={optimizedData as ChartData}\n          duration={optimizedDuration}\n          delay={delay}\n          easing={easing}\n          reducedMotion={accessibility.reducedMotion}\n          onComplete={onComplete}\n          testId={testId}\n        />\n      )}\n    </div>\n  );\n};\n\n// Export types\nexport type { DataAnimationProps };
+'use client';
+
+import React, { useEffect, useState, useRef } from 'react';
+import { useTheme } from './theme-provider';
+import { DataAnimationProps, CounterData, ChartData } from '@/lib/types/animations';
+import {
+  createCounterConfig,
+  getOptimizedConfig,
+  getBatteryOptimizedConfig
+} from '@/lib/animations/anime-configs';
+
+// Counter component
+const CounterAnimation: React.FC<{
+  data: CounterData;
+  duration: number;
+  delay: number;
+  easing: string;
+  reducedMotion: boolean;
+  onComplete?: () => void;
+  testId?: string;
+}> = ({ data, duration, delay, easing, reducedMotion, onComplete, testId }) => {
+  const [currentValue, setCurrentValue] = useState(data.from);
+  const [isAnimating, setIsAnimating] = useState(false);
+
+  useEffect(() => {
+    if (reducedMotion) {
+      setCurrentValue(data.to);
+      onComplete?.();
+      return;
+    }
+
+    setIsAnimating(true);
+    
+    // Simulate counter animation
+    const startTime = Date.now() + delay;
+    const animate = () => {
+      const elapsed = Date.now() - startTime;
+      if (elapsed < 0) {
+        requestAnimationFrame(animate);
+        return;
+      }
+
+      const progress = Math.min(elapsed / duration, 1);
+      const easedProgress = easeOutExpo(progress);
+      const value = data.from + (data.to - data.from) * easedProgress;
+      
+      setCurrentValue(value);
+
+      if (progress < 1) {
+        requestAnimationFrame(animate);
+      } else {
+        setIsAnimating(false);
+        onComplete?.();
+      }
+    };
+
+    const timeoutId = setTimeout(() => {
+      requestAnimationFrame(animate);
+    }, delay);
+
+    return () => {
+      clearTimeout(timeoutId);
+      setIsAnimating(false);
+    };
+  }, [data.from, data.to, duration, delay, easing, reducedMotion, onComplete]);
+
+  const formatValue = (value: number): string => {
+    if (data.format) {
+      return data.format(value);
+    }
+    return Math.round(value).toString();
+  };
+
+  return (
+    <span
+      data-testid={testId}
+      data-current-value={currentValue}
+      data-target-value={data.to}
+      data-is-animating={isAnimating}
+      data-reduced-motion={reducedMotion}
+    >
+      {formatValue(currentValue)}
+    </span>
+  );
+};
+
+// Chart component
+const ChartAnimation: React.FC<{
+  data: ChartData;
+  duration: number;
+  delay: number;
+  easing: string;
+  reducedMotion: boolean;
+  onComplete?: () => void;
+  testId?: string;
+}> = ({ data, duration, delay, easing, reducedMotion, onComplete, testId }) => {
+  const [progress, setProgress] = useState(0);
+  const [isAnimating, setIsAnimating] = useState(false);
+
+  useEffect(() => {
+    if (reducedMotion) {
+      setProgress(1);
+      onComplete?.();
+      return;
+    }
+
+    setIsAnimating(true);
+    
+    const startTime = Date.now() + delay;
+    const animate = () => {
+      const elapsed = Date.now() - startTime;
+      if (elapsed < 0) {
+        requestAnimationFrame(animate);
+        return;
+      }
+
+      const animationProgress = Math.min(elapsed / duration, 1);
+      const easedProgress = easeInOutCubic(animationProgress);
+      
+      setProgress(easedProgress);
+
+      if (animationProgress < 1) {
+        requestAnimationFrame(animate);
+      } else {
+        setIsAnimating(false);
+        onComplete?.();
+      }
+    };
+
+    const timeoutId = setTimeout(() => {
+      requestAnimationFrame(animate);
+    }, delay);
+
+    return () => {
+      clearTimeout(timeoutId);
+      setIsAnimating(false);
+    };
+  }, [duration, delay, easing, reducedMotion, onComplete]);
+
+  const renderChart = () => {
+    const { points, type, colors } = data;
+    const primaryColor = colors[0] || '#00ffff';
+    
+    switch (type) {
+      case 'line':
+        return (
+          <svg width="100%" height="100%" viewBox="0 0 400 200">
+            <defs>
+              <linearGradient id="lineGradient" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stopColor={primaryColor} stopOpacity={0.8} />
+                <stop offset="100%" stopColor={primaryColor} stopOpacity={0.4} />
+              </linearGradient>
+            </defs>
+            <path
+              d={generateLinePath(points, progress)}
+              stroke={primaryColor}
+              strokeWidth="3"
+              fill="none"
+              strokeLinecap="round"
+              strokeDasharray={reducedMotion ? "none" : "1000"}
+              strokeDashoffset={reducedMotion ? "0" : `${1000 * (1 - progress)}`}
+            />
+            {points.map((point, index) => {
+              const x = (point.x / Math.max(...points.map(p => p.x))) * 380 + 10;
+              const y = 190 - (point.y / Math.max(...points.map(p => p.y))) * 180;
+              const shouldShow = index / points.length <= progress;
+              
+              return shouldShow ? (
+                <circle
+                  key={index}
+                  cx={x}
+                  cy={y}
+                  r="4"
+                  fill={primaryColor}
+                  opacity={0.8}
+                />
+              ) : null;
+            })}
+          </svg>
+        );
+
+      case 'bar':
+        return (
+          <svg width="100%" height="100%" viewBox="0 0 400 200">
+            {points.map((point, index) => {
+              const barWidth = 360 / points.length - 10;
+              const x = (index * (360 / points.length)) + 20;
+              const maxHeight = 180;
+              const height = (point.y / Math.max(...points.map(p => p.y))) * maxHeight * progress;
+              const y = 190 - height;
+              
+              return (
+                <rect
+                  key={index}
+                  x={x}
+                  y={y}
+                  width={barWidth}
+                  height={height}
+                  fill={primaryColor}
+                  opacity={0.8}
+                  rx="2"
+                />
+              );
+            })}
+          </svg>
+        );
+
+      case 'pie':
+        return (
+          <svg width="100%" height="100%" viewBox="0 0 200 200">
+            <circle
+              cx="100"
+              cy="100"
+              r="80"
+              fill="none"
+              stroke={primaryColor}
+              strokeWidth="20"
+              strokeDasharray={`${502 * progress} 502`}
+              transform="rotate(-90 100 100)"
+              opacity={0.8}
+            />
+          </svg>
+        );
+
+      default:
+        return <div>Unsupported chart type</div>;
+    }
+  };
+
+  return (
+    <div
+      data-testid={testId}
+      data-chart-type={data.type}
+      data-progress={progress}
+      data-is-animating={isAnimating}
+      data-reduced-motion={reducedMotion}
+      className="w-full h-full"
+    >
+      {renderChart()}
+    </div>
+  );
+};
+
+// Utility functions
+const easeOutExpo = (t: number): number => {
+  return t === 1 ? 1 : 1 - Math.pow(2, -10 * t);
+};
+
+const easeInOutCubic = (t: number): number => {
+  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+};
+
+const generateLinePath = (points: Array<{ x: number; y: number }>, progress: number): string => {
+  if (points.length === 0) return '';
+  
+  const visiblePoints = points.slice(0, Math.ceil(points.length * progress));
+  if (visiblePoints.length === 0) return '';
+  
+  const maxX = Math.max(...points.map(p => p.x));
+  const maxY = Math.max(...points.map(p => p.y));
+  
+  const scaledPoints = visiblePoints.map(point => ({
+    x: (point.x / maxX) * 380 + 10,
+    y: 190 - (point.y / maxY) * 180
+  }));
+  
+  let path = `M ${scaledPoints[0].x} ${scaledPoints[0].y}`;
+  
+  for (let i = 1; i < scaledPoints.length; i++) {
+    path += ` L ${scaledPoints[i].x} ${scaledPoints[i].y}`;
+  }
+  
+  return path;
+};
+
+export const DataAnimation: React.FC<DataAnimationProps> = ({
+  type,
+  data,
+  duration = 2000,
+  delay = 0,
+  easing = 'easeOutExpo',
+  progressiveLoading = false,
+  onComplete,
+  'data-testid': testId
+}) => {
+  const { accessibility } = useTheme();
+  const [optimizedDuration, setOptimizedDuration] = useState(duration);
+  const [performanceLevel, setPerformanceLevel] = useState<'low' | 'medium' | 'high'>('medium');
+  const [batteryLevel, setBatteryLevel] = useState<'critical' | 'low' | 'normal'>('normal');
+
+  // Performance optimization
+  useEffect(() => {
+    // Detect device performance level
+    const cores = navigator.hardwareConcurrency || 4;
+    const memory = (performance as unknown as { memory?: { jsHeapSizeLimit: number } }).memory?.jsHeapSizeLimit || 0;
+    
+    if (cores <= 2 || memory < 1024 * 1024 * 1024) {
+      setPerformanceLevel('low');
+    } else if (cores >= 8 && memory >= 4 * 1024 * 1024 * 1024) {
+      setPerformanceLevel('high');
+    } else {
+      setPerformanceLevel('medium');
+    }
+  }, []);
+
+  // Battery optimization
+  useEffect(() => {
+    const detectBatteryLevel = async () => {
+      try {
+        if ('getBattery' in navigator) {
+          const battery = await (navigator as unknown as { getBattery(): Promise<{ charging: boolean; level: number }> }).getBattery();
+          
+          if (!battery.charging && battery.level < 0.2) {
+            setBatteryLevel('critical');
+          } else if (!battery.charging && battery.level < 0.5) {
+            setBatteryLevel('low');
+          } else {
+            setBatteryLevel('normal');
+          }
+        }
+      } catch (error) {
+        // Battery API not supported
+      }
+    };
+
+    detectBatteryLevel();
+  }, []);
+
+  // Optimize duration based on performance and battery
+  useEffect(() => {
+    let optimized = duration;
+    
+    // Performance optimization
+    const performanceConfig = getOptimizedConfig({ duration }, performanceLevel);
+    optimized = (performanceConfig.duration as number) || duration;
+    
+    // Battery optimization
+    const batteryConfig = getBatteryOptimizedConfig({ duration: optimized }, batteryLevel);
+    optimized = (batteryConfig.duration as number) || optimized;
+    
+    setOptimizedDuration(optimized);
+  }, [duration, performanceLevel, batteryLevel]);
+
+  // Progressive loading for large datasets
+  const getOptimizedData = (): CounterData | ChartData => {
+    if (!progressiveLoading) return data;
+    
+    if (type === 'chart' && 'points' in data) {
+      const chartData = data as ChartData;
+      if (chartData.points.length > 100) {
+        // Sample points for better performance
+        const step = Math.ceil(chartData.points.length / 50);
+        return {
+          ...chartData,
+          points: chartData.points.filter((_, index) => index % step === 0)
+        };
+      }
+    }
+    
+    return data;
+  };
+
+  const optimizedData = getOptimizedData();
+
+  return (
+    <div
+      data-testid={testId}
+      data-animation-type={type}
+      data-performance-level={performanceLevel}
+      data-battery-level={batteryLevel}
+      data-optimized-duration={optimizedDuration}
+      data-progressive-loading={progressiveLoading}
+      data-reduced-motion={accessibility.reducedMotion}
+      className="data-animation"
+    >
+      {type === 'counter' ? (
+        <CounterAnimation
+          data={optimizedData as CounterData}
+          duration={optimizedDuration}
+          delay={delay}
+          easing={easing}
+          reducedMotion={accessibility.reducedMotion}
+          onComplete={onComplete}
+          testId={testId}
+        />
+      ) : (
+        <ChartAnimation
+          data={optimizedData as ChartData}
+          duration={optimizedDuration}
+          delay={delay}
+          easing={easing}
+          reducedMotion={accessibility.reducedMotion}
+          onComplete={onComplete}
+          testId={testId}
+        />
+      )}
+    </div>
+  );
+};
+
+export default DataAnimation;

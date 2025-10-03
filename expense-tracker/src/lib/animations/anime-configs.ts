@@ -1,7 +1,7 @@
 // Counter Animation Configurations
 export const counterAnimationConfig = {
   duration: 2000,
-  easing: 'easeOutExpo',
+  easing: 'easeOutExpo' as const,
   round: 1, // Round to nearest integer
   autoplay: false
 };
@@ -197,26 +197,26 @@ export const createChartConfig = ({
 };
 
 // Performance optimization configs
-export const getOptimizedConfig = (baseConfig: any, performanceLevel: 'low' | 'medium' | 'high') => {
+export const getOptimizedConfig = (baseConfig: Record<string, unknown>, performanceLevel: 'low' | 'medium' | 'high') => {
   switch (performanceLevel) {
     case 'low':
       return {
         ...baseConfig,
-        duration: Math.max(baseConfig.duration * 0.5, 300),
+        duration: Math.max((baseConfig.duration as number) * 0.5, 300),
         easing: 'linear'
       };
     
     case 'medium':
       return {
         ...baseConfig,
-        duration: baseConfig.duration * 0.8,
+        duration: (baseConfig.duration as number) * 0.8,
         easing: baseConfig.easing || 'easeOutQuad'
       };
     
     case 'high':
       return {
         ...baseConfig,
-        duration: baseConfig.duration * 1.2,
+        duration: (baseConfig.duration as number) * 1.2,
         easing: baseConfig.easing || 'easeInOutElastic(1, .6)'
       };
     
@@ -274,7 +274,7 @@ export const batteryOptimizedConfigs = {
 };
 
 export const getBatteryOptimizedConfig = (
-  baseConfig: any,
+  baseConfig: Record<string, unknown>,
   batteryLevel: 'critical' | 'low' | 'normal'
 ) => {
   const batteryConfig = batteryOptimizedConfigs[batteryLevel];

@@ -3,7 +3,6 @@ import { Inter } from "next/font/google";
 import "./globals.css";
 import { Header } from "@/components/ui/Header";
 import { ThemeProvider } from "@/components/ui/theme-provider";
-import { BackgroundAnimation } from "@/components/ui/background-animation";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -36,7 +35,6 @@ export default function RootLayout({
     <html lang="en" className={inter.variable}>
       <body className="antialiased">
         <ThemeProvider enablePersistence>
-          <BackgroundAnimation intensity="low" className="fixed inset-0 -z-10" />
           <Header />
           <main className="min-h-[calc(100vh-4rem)] relative z-10">
             {children}

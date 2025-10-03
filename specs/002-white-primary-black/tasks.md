@@ -66,10 +66,10 @@
 - [x] T024 Update globals.css with design system CSS custom properties in expense-tracker/src/app/globals.css
 
 ## Phase 3.4: Integration
-- [ ] T025 Integrate ThemeProvider in root layout in expense-tracker/src/app/layout.tsx
-- [ ] T026 Update balance display with prominent styling in expense-tracker/src/components/features/dashboard/balance-display.tsx
-- [ ] T027 Implement expense chart animations in expense-tracker/src/components/features/dashboard/expense-chart.tsx
-- [ ] T028 Implement stats counter animations in expense-tracker/src/components/features/dashboard/stats-counter.tsx
+- [x] T025 Integrate ThemeProvider in root layout in expense-tracker/src/app/layout.tsx
+- [x] T026 Update balance display with prominent styling in expense-tracker/src/components/features/dashboard/balance-display.tsx
+- [x] T027 Implement expense chart animations in expense-tracker/src/components/features/dashboard/expense-chart.tsx
+- [x] T028 Implement stats counter animations in expense-tracker/src/components/features/dashboard/stats-counter.tsx
 
 ## Dependencies
 - Setup (T001-T004) before all other phases

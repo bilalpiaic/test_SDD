@@ -19,7 +19,7 @@ interface TextProps extends React.HTMLAttributes<HTMLElement> {
   children: React.ReactNode;
   variant?: TextVariant;
   contextualColor?: boolean;
-  as?: keyof JSX.IntrinsicElements;
+  as?: React.ElementType;
   className?: string;
   'data-testid'?: string;
 }
