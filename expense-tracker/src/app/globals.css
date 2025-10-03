@@ -3,18 +3,220 @@
 @tailwind utilities;
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  /* Design System Colors */
+  --color-white-primary: #ffffff;
+  --color-black-secondary: #000000;
+  --color-blue-neon: #00ffff;
+  --color-blue-darker: #003366;
+  --color-blue-prominent-light: #002244;
+  --color-blue-prominent-dark: #00eeee;
+  
+  /* Context-aware colors */
+  --color-text-on-light: var(--color-blue-darker);
+  --color-text-on-dark: var(--color-blue-neon);
+  --color-text-prominent: var(--color-blue-prominent-light);
+  
+  /* Animation colors */
+  --color-particle: var(--color-blue-neon);
+  --color-particle-opacity: 0.6;
+  --color-glow: rgba(0, 255, 255, 0.25);
+  
+  /* RGB values for alpha calculations */
+  --color-primary-rgb: 255, 255, 255;
+  --color-secondary-rgb: 0, 0, 0;
+  --color-blue-neon-rgb: 0, 255, 255;
+  --color-blue-darker-rgb: 0, 51, 102;
+  
+  /* Default theme */
+  --background: var(--color-white-primary);
+  --foreground: var(--color-blue-darker);
+}
+
+/* Dark theme overrides */
+[data-theme="dark-mode-black-primary"] {
+  --background: var(--color-black-secondary);
+  --foreground: var(--color-blue-neon);
+  --color-text-prominent: var(--color-blue-prominent-dark);
+}
+
+/* High contrast theme overrides */
+[data-theme="high-contrast-white-black"] {
+  --color-text-on-light: #000000;
+  --color-text-on-dark: #ffffff;
+  --color-text-prominent: #000000;
 }
 
 body {
-  background-color: #f9fafb;
+  background-color: var(--background);
   color: var(--foreground);
   font-feature-settings: "rlig" 1, "calt" 1;
+  transition: background-color 300ms ease-in-out, color 300ms ease-in-out;
+}
+
+/* Design System Base Styles */
+@layer base {
+  /* Typography variants */
+  .text-financial-primary {
+    @apply text-2xl font-bold leading-none tracking-tight;
+    color: var(--color-text-prominent);
+  }
+  
+  .text-financial-secondary {
+    @apply text-lg font-semibold leading-tight;
+    color: var(--color-text-on-light);
+  }
+  
+  .text-expense-amount {
+    @apply text-base font-medium leading-tight font-mono;
+    color: var(--color-text-on-light);
+  }
+  
+  /* Context-aware text colors */
+  .text-blue-neon {
+    color: var(--color-blue-neon);
+  }
+  
+  .text-blue-darker {
+    color: var(--color-blue-darker);
+  }
+  
+  .text-blue-prominent-light {
+    color: var(--color-blue-prominent-light);
+  }
+  
+  .text-blue-prominent-dark {
+    color: var(--color-blue-prominent-dark);
+  }
+}
+
+@layer components {
+  /* Animation container styles */
+  .theme-provider {
+    @apply relative min-h-screen;
+  }
+  
+  .data-animation {
+    @apply relative;
+  }
+  
+  /* Particle animation styles */
+  .particle {
+    @apply absolute rounded-full;
+    background-color: var(--color-particle);
+    opacity: var(--color-particle-opacity);
+  }
+  
+  /* Glow effects */
+  .bg-gradient-radial {
+    background-image: radial-gradient(var(--tw-gradient-stops));
+  }
 }
 
 @layer utilities {
   .text-balance {
     text-wrap: balance;
+  }
+  
+  /* Animation utilities */
+  .animate-particle {
+    animation: particle-float 8s infinite linear;
+  }
+  
+  .animate-glow {
+    animation: glow-pulse 6s infinite ease-in-out;
+  }
+  
+  .animate-wave {
+    animation: wave-motion 4s infinite ease-in-out;
+  }
+  
+  /* Accessibility utilities */
+  .contrast-125 {
+    filter: contrast(1.25);
+  }
+  
+  /* Reduced motion support */
+  @media (prefers-reduced-motion: reduce) {
+    .animate-particle,
+    .animate-glow,
+    .animate-wave {
+      animation: none;
+    }
+    
+    * {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+  
+  /* High contrast mode support */
+  @media (prefers-contrast: high) {
+    .text-financial-primary,
+    .text-financial-secondary,
+    .text-expense-amount {
+      color: inherit;
+      font-weight: 900;
+      text-shadow: 1px 1px 0 currentColor;
+    }
+  }
+  
+  /* Print styles */
+  @media print {
+    .animate-particle,
+    .animate-glow,
+    .animate-wave {
+      display: none;
+    }
+    
+    body {
+      background: white !important;
+      color: black !important;
+    }
+  }
+}
+
+/* Animation keyframes */
+@keyframes particle-float {
+  0% {
+    opacity: 0;
+    transform: translate(0, 0) scale(0);
+  }
+  25% {
+    opacity: 0.6;
+    transform: translate(-20px, -30px) scale(1);
+  }
+  50% {
+    opacity: 0.6;
+    transform: translate(20px, 10px) scale(1);
+  }
+  75% {
+    opacity: 0.6;
+    transform: translate(-10px, -20px) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(30px, 40px) scale(0);
+  }
+}
+
+@keyframes glow-pulse {
+  0%, 100% {
+    opacity: 0.1;
+    transform: scale(0.8);
+  }
+  50% {
+    opacity: 0.3;
+    transform: scale(1.2);
+  }
+}
+
+@keyframes wave-motion {
+  0%, 100% {
+    d: path("M0,100 Q300,50 600,100 T1200,100 L1200,300 L0,300 Z");
+  }
+  50% {
+    d: path("M0,120 Q300,70 600,120 T1200,120 L1200,300 L0,300 Z");
   }
 }
