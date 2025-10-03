@@ -1,10 +1,11 @@
-import { 
-  startOfMonth, 
-  endOfMonth, 
-  isWithinInterval, 
+import {
+  startOfMonth,
+  endOfMonth,
+  isWithinInterval,
   format,
-  differenceInDays,
-  parseISO
+  differenceInCalendarDays,
+  parseISO,
+  startOfDay
 } from 'date-fns';
 
 /**
@@ -15,12 +16,14 @@ import {
  */
 export function formatExpenseDate(dateStr: string): string {
   const date = parseISO(dateStr);
-  const now = new Date();
-  const daysDiff = differenceInDays(now, date);
+  const today = startOfDay(new Date());
+  const expenseDate = startOfDay(date);
   
+  const daysDiff = differenceInCalendarDays(today, expenseDate);
+
   if (daysDiff === 0) return 'Today';
   if (daysDiff === 1) return 'Yesterday';
-  
+
   // For older dates, use MM/DD/YYYY format
   return format(date, 'MM/dd/yyyy');
 }
@@ -43,7 +46,7 @@ export function getCurrentMonthBounds() {
 export function isInCurrentMonth(dateStr: string): boolean {
   const date = parseISO(dateStr);
   const { start, end } = getCurrentMonthBounds();
-  
+
   return isWithinInterval(date, { start, end });
 }
 

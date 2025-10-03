@@ -2,27 +2,20 @@
 
 import { v4 as uuidv4 } from 'uuid';
 import { expenseFormSchema } from '@/lib/utils/validation-utils';
-import { storageService } from '@/lib/services/storage-service';
-import type { Expense } from '@/lib/types/expense';
-import { z } from 'zod';
-
-/**
- * Action result type
- */
-type ActionResult<T> = 
-  | { success: true; data: T; message?: string }
-  | { success: false; error: string };
+import type { Expense, FormState, ActionResult } from '@/lib/types/expense';
 
 /**
  * Server Action: Add a new expense
- * Validates form data and saves to storage
+ * Validates form data and returns validated expense for client to store
  * 
+ * @param prevState - Previous form state (for progressive enhancement)
  * @param formData - FormData from expense form
- * @returns ActionResult with expense data or error
+ * @returns FormState with expense data or validation errors
  */
-export async function addExpenseAction(
+export async function addExpense(
+  prevState: FormState,
   formData: FormData
-): Promise<ActionResult<Expense>> {
+): Promise<FormState> {
   try {
     // Extract form data
     const rawData = {
@@ -36,11 +29,10 @@ export async function addExpenseAction(
     const validationResult = expenseFormSchema.safeParse(rawData);
     
     if (!validationResult.success) {
-      const firstError = validationResult.error.issues[0];
-      const errorMessage = firstError?.message || 'Validation failed';
       return {
         success: false,
-        error: errorMessage
+        errors: validationResult.error.flatten().fieldErrors,
+        message: 'Please correct the errors below'
       };
     }
 
@@ -54,9 +46,6 @@ export async function addExpenseAction(
       createdAt: new Date().toISOString()
     };
 
-    // Save to storage
-    storageService.addExpense(expense);
-
     return {
       success: true,
       data: expense,
@@ -66,53 +55,41 @@ export async function addExpenseAction(
     console.error('Error adding expense:', error);
     return {
       success: false,
-      error: 'Failed to add expense. Please try again.'
+      message: 'An unexpected error occurred. Please try again.'
     };
   }
 }
 
 /**
  * Server Action: Delete an expense by ID
- * Validates ID format and removes from storage
+ * Validates ID format and returns result for client to proceed with deletion
  * 
- * @param id - UUID of expense to delete
+ * @param expenseId - UUID of expense to delete
  * @returns ActionResult with success/failure
  */
-export async function deleteExpenseAction(
-  id: string
-): Promise<ActionResult<null>> {
+export async function deleteExpense(
+  expenseId: string
+): Promise<ActionResult> {
   try {
-    // Validate UUID format
-    const uuidSchema = z.string().uuid('Invalid expense ID format');
-    const validationResult = uuidSchema.safeParse(id);
+    // Validate UUID v4 format
+    const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
     
-    if (!validationResult.success) {
+    if (!UUID_REGEX.test(expenseId)) {
       return {
         success: false,
         error: 'Invalid expense ID format'
       };
     }
 
-    // Delete from storage
-    const deleted = storageService.deleteExpense(id);
-    
-    if (!deleted) {
-      return {
-        success: false,
-        error: 'Expense not found'
-      };
-    }
-
     return {
       success: true,
-      data: null,
       message: 'Expense deleted successfully'
     };
   } catch (error) {
     console.error('Error deleting expense:', error);
     return {
       success: false,
-      error: 'Failed to delete expense. Please try again.'
+      error: 'An unexpected error occurred. Please try again.'
     };
   }
 }

@@ -1,25 +1,27 @@
 import { describe, it, expect } from 'vitest';
-import { 
-  formatExpenseDate, 
-  getCurrentMonthBounds, 
+import {
+  formatExpenseDate,
+  getCurrentMonthBounds,
   isInCurrentMonth,
-  formatMonthLabel 
+  formatMonthLabel
 } from './date-utils';
+import { format } from 'date-fns';
 
 describe('formatExpenseDate', () => {
-  it('should format today as "Today"', () => {
-    const today = new Date().toISOString().split('T')[0];
+  it('should format today as \"Today\"', () => {
+    // Use local date, not UTC
+    const today = format(new Date(), 'yyyy-MM-dd');
     expect(formatExpenseDate(today)).toBe('Today');
   });
-  
-  it('should format yesterday as "Yesterday"', () => {
+
+  it('should format yesterday as \"Yesterday\"', () => {
     const yesterday = new Date();
     yesterday.setDate(yesterday.getDate() - 1);
-    const dateStr = yesterday.toISOString().split('T')[0];
+    const dateStr = format(yesterday, 'yyyy-MM-dd');
     const formatted = formatExpenseDate(dateStr);
     expect(formatted).toBe('Yesterday');
   });
-  
+
   it('should format old date as MM/DD/YYYY', () => {
     const oldDate = '2024-12-15';
     const formatted = formatExpenseDate(oldDate);
@@ -38,14 +40,14 @@ describe('getCurrentMonthBounds', () => {
 
 describe('isInCurrentMonth', () => {
   it('should return true for current month date', () => {
-    const today = new Date().toISOString().split('T')[0];
+    const today = format(new Date(), 'yyyy-MM-dd');
     expect(isInCurrentMonth(today)).toBe(true);
   });
-  
+
   it('should return false for last month date', () => {
     const lastMonth = new Date();
     lastMonth.setMonth(lastMonth.getMonth() - 1);
-    const dateStr = lastMonth.toISOString().split('T')[0];
+    const dateStr = format(lastMonth, 'yyyy-MM-dd');
     expect(isInCurrentMonth(dateStr)).toBe(false);
   });
 });
