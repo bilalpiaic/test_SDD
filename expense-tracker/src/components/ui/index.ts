@@ -15,3 +15,5 @@ export type { ConfirmDialogProps } from './ConfirmDialog';
 
 export { default as EmptyState } from './EmptyState';
 export type { EmptyStateProps } from './EmptyState';
+
+export { Header } from './Header';

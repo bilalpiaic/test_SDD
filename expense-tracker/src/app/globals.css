@@ -7,14 +7,10 @@
   --foreground: #171717;
 }
 
-@layer base {
-  * {
-    @apply border-border;
-  }
-  body {
-    @apply bg-gray-50 text-foreground;
-    font-feature-settings: "rlig" 1, "calt" 1;
-  }
+body {
+  background-color: #f9fafb;
+  color: var(--foreground);
+  font-feature-settings: "rlig" 1, "calt" 1;
 }
 
 @layer utilities {
