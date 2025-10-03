@@ -123,7 +123,7 @@ export class StorageService {
         lastModified: data.lastModified,
         sizeInBytes: new Blob([dataStr]).size
       };
-    } catch (error) {
+    } catch {
       return {
         totalExpenses: 0,
         storageVersion: STORAGE_VERSION,
